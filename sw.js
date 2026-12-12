@@ -1,5 +1,5 @@
 // Sổ chi tiêu: lưu sẵn app để mở được khi không có mạng
-const V = 'so-chi-tieu-v1';
+const V = 'so-chi-tieu-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
