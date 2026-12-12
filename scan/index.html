@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan ảnh thành PDF</title>
+<meta name="theme-color" content="#00a862">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scan PDF">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gọn, thực dụng, như một máy scan văn phòng tốt
+   IDEA: khay giấy của máy scan — từng tờ xếp thứ tự, đánh số
+   PICTURE: lưới trang đang chụp chính là hình chính, nút chụp lớn
+   COLOUR and TYPE: trắng, mực #0b0b10, xanh tín hiệu #00a862; Space Grotesk + Inter
+   LAYOUT: một cột tới 1000px; nút chụp, lưới trang, tuỳ chọn, rồi danh sách file đã lưu */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e9f5ee);--mut:light-dark(#5b6168,#9db3a7);--line:light-dark(#e3e6e8,#1d3529);--g:#00a862;--gd:light-dark(#008a50,#2fd08c);--mist:light-dark(#eafaf2,#0d2419);--card:light-dark(#f6f7f8,#0e1f16);--red:light-dark(#c62828,#ff7b7b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+.wrap{max-width:1000px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,16px)}
+button,.btn{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.pri{background:var(--g);border-color:var(--g);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;margin-bottom:22px}
+h1{font-size:clamp(32px,6vw,46px)}
+header p{margin:6px 0 0;color:var(--mut)}
+.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.add label{min-height:96px;font-size:18px;border-radius:14px;flex-direction:column;gap:2px}
+.add label small{font-weight:400;font-size:13px;opacity:.85}
+.add input{position:absolute;width:1px;height:1px;opacity:0}
+.tray{margin-top:18px;background:var(--mist);border-radius:16px;padding:14px;min-height:180px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pg{background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.pg .im{position:relative;aspect-ratio:1;background:var(--card);cursor:zoom-in;display:block;width:100%;border:0;border-radius:0;padding:0;min-height:0}
+.pg img{position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);object-fit:contain;transition:transform .2s}
+.pg .no{position:absolute;left:6px;top:6px;background:var(--ink);color:var(--bg);font:600 13px "Space Grotesk",sans-serif;border-radius:6px;padding:1px 8px;z-index:1}
+.pg .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line)}
+.pg .tools button{border:0;border-radius:0;padding:0;min-height:44px;font-size:18px;background:none}
+.pg .tools button+button{border-left:1px solid var(--line)}
+.pg .tools .del{color:var(--red)}
+.empty{text-align:center;color:var(--mut);padding:44px 12px;margin:0}
+.busy{color:var(--mut);font-size:14px;margin:10px 2px 0}
+</style>
+<div class="wrap">
+<header>
+  <div><h1>Chụp ảnh thành PDF</h1><p>Chụp từng trang, xếp thứ tự, bấm tạo. File được lưu vào kho riêng tư của anh trên GitHub.</p></div>
+</header>
+
+<div class="add">
+  <label class="btn pri" for="pick">Chọn ảnh vừa chụp<small>chọn nhiều ảnh, duyệt rồi giữ ảnh cần</small><input id="pick" type="file" accept="image/*" multiple></label>
+  <label class="btn" for="cam">Chụp 1 ảnh<small>mở camera, thêm thẳng vào PDF</small><input id="cam" type="file" accept="image/*" capture="environment"></label>
+</div>
+<p class="tip">Mẹo: chụp liên tiếp tất cả các trang bằng app Camera của điện thoại trước, rồi bấm <b>Chọn ảnh vừa chụp</b> để lấy cả loạt một lần.</p>
+
+<style>
+.tip{margin:10px 2px 0;font-size:14px;color:var(--mut)}
+.stage{margin-top:18px;border:2px solid var(--g);border-radius:16px;padding:14px}
+.stage[hidden]{display:none}
+.shead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.shead h2{font-size:22px}
+.stage .sub{margin:4px 0 12px;color:var(--mut);font-size:14px}
+.pg.off .im{opacity:.35}
+.pg .keep{border:0;border-top:1px solid var(--line);border-radius:0;width:100%;min-height:44px;font-size:15px;background:var(--mist);color:var(--gd)}
+.pg.off .keep{background:none;color:var(--mut);font-weight:500}
+.sact{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.sact .pri{min-height:52px;font-size:17px}
+@media(max-width:600px){.sact .pri{width:100%}}
+</style>
+<section class="stage" id="stage" hidden aria-label="Duyệt ảnh vừa chọn">
+  <div class="shead"><h2>Duyệt ảnh vừa chọn</h2><span id="scount"></span></div>
+  <p class="sub">Bấm vào ảnh để xem to. Bấm “✓ Giữ” để bỏ những ảnh không cần.</p>
+  <div class="grid" id="sgrid"></div>
+  <p class="busy" id="sbusy" hidden></p>
+  <div class="sact"><button class="pri" id="sadd">Thêm vào PDF</button><button id="sall">Bỏ chọn tất cả</button><button id="sdrop">Huỷ</button></div>
+</section>
+
+<section class="tray" aria-label="Các trang">
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="empty">Chưa có trang nào. Bấm <b>Chọn ảnh vừa chụp</b> hoặc <b>Chụp 1 ảnh</b> để bắt đầu.</p>
+  <p class="busy" id="busy" hidden></p>
+</section>
+
+<style>
+.view{position:fixed;inset:0;z-index:50;background:#0b0b10;color:#fff;display:flex;flex-direction:column}
+.view[hidden]{display:none}
+.vbar{display:flex;align-items:center;gap:8px;padding:10px max(3vw,10px);flex-wrap:wrap}
+.vbar b{font:600 18px "Space Grotesk",sans-serif;margin-right:auto}
+.vbar button{background:#ffffff14;border-color:#ffffff33;color:#fff;min-width:44px;padding:0 14px}
+.vbox{flex:1;overflow:auto;display:flex;padding:8px;cursor:zoom-in}
+.vbox img{margin:auto;max-width:100%;max-height:100%;object-fit:contain;background:#fff;box-shadow:0 4px 30px #0008}
+.vbox.zoom{cursor:zoom-out}.vbox.zoom img{max-width:none;max-height:none}
+.vtip{text-align:center;font-size:13px;color:#ffffffa0;padding:0 10px 10px}
+</style>
+<div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Xem trang">
+  <div class="vbar"><b id="vno"></b><button id="vprev" aria-label="Trang trước">←</button><button id="vnext" aria-label="Trang sau">→</button><button id="vrot" aria-label="Xoay trang">↻ Xoay</button><button id="vcrop">✂ Chỉnh khung</button><button id="vkeep" hidden></button><button id="vclose">Đóng</button></div>
+  <div class="vbox" id="vbox"><img id="vimg" alt=""></div>
+  <div class="vtip" id="vtip">Bấm vào ảnh để phóng to / thu nhỏ</div>
+</div>
+
+<style>
+.edit{position:fixed;inset:0;z-index:60;background:#0b0b10;color:#fff;display:flex;flex-direction:column}
+.edit[hidden]{display:none}
+.edit .vbar b{font-size:16px}
+.ebox{flex:1;display:flex;align-items:center;justify-content:center;padding:24px;overflow:hidden}
+.estage{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+.estage img{width:100%;height:100%;display:block;pointer-events:none}
+.estage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.eh{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #fff;background:#00a86299;touch-action:none;cursor:grab;box-shadow:0 0 0 2px #0008}
+.edit .vbar .pri{background:var(--g);border-color:var(--g)}
+</style>
+<div class="edit" id="edit" hidden role="dialog" aria-modal="true" aria-label="Chỉnh khung cắt">
+  <div class="vbar"><b>Kéo 4 góc vào mép phiếu</b><button id="eauto">Tự tìm lại</button><button id="efull">Dùng cả ảnh</button><button id="ecancel">Huỷ</button><button class="pri" id="edone">Xong</button></div>
+  <div class="ebox" id="ebox"><div class="estage" id="estage"><img id="eimg" alt=""><svg viewBox="0 0 1 1" preserveAspectRatio="none"><path id="emask" fill="#000" fill-opacity=".55" fill-rule="evenodd"/><polygon id="epoly" fill="none" stroke="#00e08a" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div class="eh"></div><div class="eh"></div><div class="eh"></div><div class="eh"></div></div></div>
+</div>
+
+<style>
+.opts{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 18px;align-items:end}
+.opts .nm label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.opts input[type=text]{width:100%;font:16px Inter,sans-serif;min-height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.sw{display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer;user-select:none}
+.sw input{appearance:none;width:48px;height:28px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;flex:none;margin:0;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px #0004}
+.sw input:checked{background:var(--g)}.sw input:checked::after{left:23px}
+.sw span small{display:block;color:var(--mut);font-size:13px}
+.sws{display:grid;gap:4px}
+.go{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.go .pri{min-height:56px;font-size:18px;padding:0 28px}
+#msg{font-size:15px}
+#msg.ok{color:var(--gd)}#msg.err{color:var(--red)}
+@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}.go .pri{width:100%}}
+</style>
+<section class="opts">
+  <div class="nm"><label for="name">Tên file PDF</label><input id="name" type="text" autocomplete="off"></div>
+  <div class="sws"><label class="sw"><input type="checkbox" id="crop" checked><span>Tự cắt lấy phần phiếu<small>Bỏ mặt bàn, nắn thẳng phiếu bị xéo</small></span></label>
+  <label class="sw"><input type="checkbox" id="scan" checked><span>Làm trắng nền như bản scan<small>Tắt để giữ ảnh màu gốc</small></span></label></div>
+  <div class="go"><button class="pri" id="make" disabled>Tạo PDF</button><button id="clear" hidden>Xoá hết trang</button><span id="msg" role="status"></span><button class="pri" id="shareNow" hidden>Chia sẻ file vừa tạo</button></div>
+</section>
+
+<style>
+.saved{margin-top:40px;border-top:2px solid var(--ink);padding-top:18px}
+.saved h2{font-size:26px;margin-bottom:4px}
+.saved .sub{color:var(--mut);margin:0 0 14px;font-size:15px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row b{display:block;overflow-wrap:anywhere}.row b[hidden]{display:none}
+.row .meta{color:var(--mut);font-size:14px;white-space:nowrap}
+.row .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:end}
+.row .acts button{min-height:40px;padding:0 14px;font-size:14px}
+.row .acts .x{color:var(--red)}
+.ren{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.ren input{flex:1 1 200px;font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border:1.5px solid var(--g);border-radius:10px;background:var(--bg);color:var(--ink)}
+.ren[hidden]{display:none}
+.hint{margin-top:18px;background:var(--card);border-radius:12px;padding:14px 16px;font-size:15px}
+.hint code{font-family:Inter,sans-serif;font-weight:600}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.row .acts{justify-content:start}}
+.conn{margin-top:28px;border-top:1px solid var(--line);padding-top:16px}.conn h3{margin:0 0 4px;font-size:19px}
+.conn .sub{color:var(--mut);margin:0 0 12px;font-size:15px}.conn .sub.ok{color:var(--gd)}.conn .sub.err{color:var(--red)}
+.cacts{display:flex;gap:8px;flex-wrap:wrap}.cacts button{min-height:40px;font-size:14px}
+.conn details{margin-top:12px;font-size:15px}.conn summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.conn ol{margin:6px 0 0;padding-left:22px}.conn li{margin:5px 0}.conn a{color:var(--gd)}
+.row .acts .d.go{background:var(--g);border-color:var(--g);color:#fff}
+</style>
+<section class="saved">
+  <h2>File đã lưu</h2>
+  <p class="sub" id="sub">Đang tải danh sách…</p>
+  <div id="list"></div>
+  <div class="hint">Muốn Claude đọc file, anh nhắn: <code id="ask">Đọc file “tên file” trong kho scan-pdf trên GitHub</code> <button id="copy" style="min-height:36px;margin-left:6px;font-size:14px">Chép câu này</button></div>
+  <section class="conn" aria-label="Kho lưu trên GitHub">
+    <h3>Kho lưu trên GitHub</h3>
+    <p class="sub" id="cstat" role="status"></p>
+    <div class="ren" id="cform" hidden><input id="tok" type="password" autocomplete="off" spellcheck="false" placeholder="Dán mã bắt đầu bằng github_pat_" aria-label="Mã truy cập GitHub"><button class="pri" id="tsave">Lưu mã</button><button id="tcancel">Huỷ</button></div>
+    <div class="cacts"><button id="tedit">Nhập mã truy cập</button><button id="tdel" hidden>Gỡ mã khỏi máy này</button></div>
+    <details id="thelp"><summary>Cách tạo mã truy cập (làm một lần)</summary><ol>
+      <li>Mở <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">trang tạo mã của GitHub</a> và đăng nhập.</li>
+      <li><b>Token name</b>: Scan PDF. <b>Expiration</b>: chọn 1 năm (hoặc tuỳ anh).</li>
+      <li><b>Repository access</b>: chọn <b>Only select repositories</b> → chọn <b>scan-pdf</b>.</li>
+      <li><b>Permissions</b>: thêm <b>Contents</b> và chọn <b>Read and write</b>.</li>
+      <li>Bấm <b>Generate token</b>, chép mã (bắt đầu bằng <code>github_pat_</code>), dán vào ô ở trên rồi bấm <b>Lưu mã</b>.</li>
+    </ol><p class="sub" style="margin-top:8px">Mã chỉ lưu trên máy này, không gửi đi đâu ngoài GitHub. Mã chỉ mở được kho scan-pdf.</p></details>
+  </section>
+</section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const pages=[]; let uid=0, docs=[];
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+$('name').value='Phieu_'+today();
+const MAX=2000;
+
+function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{res(i)};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Không đọc được ảnh'))};i.src=u;})}
+function toCanvas(img,max){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);return c}
+function shrink(src,max){const s=Math.min(1,max/Math.max(src.width,src.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(src.width*s));c.height=Math.max(1,Math.round(src.height*s));const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);return c}
+
+// Làm trắng nền: chia mỗi kênh màu cho nền ước lượng (ảnh mờ), rồi kéo mức sáng
+function scanify(src){
+  const w=src.width,h=src.height;
+  let s=src; while(s.width>Math.max(24,w/32)){s=shrink(s,Math.max(s.width,s.height)/2)}
+  const bg=document.createElement('canvas');bg.width=w;bg.height=h;const bx=bg.getContext('2d');bx.imageSmoothingQuality='high';bx.drawImage(s,0,0,w,h);
+  const out=document.createElement('canvas');out.width=w;out.height=h;const ox=out.getContext('2d');ox.drawImage(src,0,0);
+  const id=ox.getImageData(0,0,w,h),d=id.data,b=bx.getImageData(0,0,w,h).data;
+  const lo=90,hi=232,k=255/(hi-lo);
+  for(let i=0;i<d.length;i+=4){for(let c=0;c<3;c++){let v=d[i+c]*255/Math.max(b[i+c],1);v=(v-lo)*k;d[i+c]=v<0?0:v>255?255:v}}
+  ox.putImageData(id,0,0);return out;
+}
+function rotated(src,r){if(!r)return src;const c=document.createElement('canvas');const sw=r%180!==0;c.width=sw?src.height:src.width;c.height=sw?src.width:src.height;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(r*Math.PI/180);x.drawImage(src,-src.width/2,-src.height/2);return c}
+
+// Tự tìm tờ phiếu: vùng sáng, ít màu lớn nhất trên ảnh nhỏ; 4 góc lấy theo cực trị x+y và x-y
+function quadArea(Q){let a=0;for(let i=0;i<4;i++){const [x1,y1]=Q[i],[x2,y2]=Q[(i+1)%4];a+=x1*y2-x2*y1}return Math.abs(a)/2}
+function detectQuad(src){
+  try{
+  const w=src.width,h=src.height,d=src.getContext('2d').getImageData(0,0,w,h).data,n=w*h;
+  const sc=new Uint8Array(n),hist=new Uint32Array(256);
+  for(let i=0,j=0;j<n;i+=4,j++){const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);let v=mx*(1-1.3*(mx?(mx-mn)/mx:0));v=v<0?0:v>255?255:v|0;sc[j]=v;hist[v]++}
+  let sum=0;for(let t=0;t<256;t++)sum+=t*hist[t];
+  let sB=0,wB=0,best=-1,T=128;
+  for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;T=t}}
+  const lab=new Int32Array(n).fill(-1),q=new Int32Array(n);let bestL=-1,bestN=0,cur=0;
+  for(let s0=0;s0<n;s0++){if(sc[s0]<=T||lab[s0]!==-1)continue;let qh=0,qt=0;q[qt++]=s0;lab[s0]=cur;
+    while(qh<qt){const p=q[qh++],x=p%w;
+      if(x>0&&lab[p-1]===-1&&sc[p-1]>T){lab[p-1]=cur;q[qt++]=p-1}
+      if(x<w-1&&lab[p+1]===-1&&sc[p+1]>T){lab[p+1]=cur;q[qt++]=p+1}
+      if(p>=w&&lab[p-w]===-1&&sc[p-w]>T){lab[p-w]=cur;q[qt++]=p-w}
+      if(p<n-w&&lab[p+w]===-1&&sc[p+w]>T){lab[p+w]=cur;q[qt++]=p+w}}
+    if(qt>bestN){bestN=qt;bestL=cur}cur++}
+  if(bestN<n*.12)return null;
+  let tl=[0,0,1e9],tr=[0,0,-1e9],bl=[0,0,1e9],br=[0,0,-1e9];
+  for(let p=0;p<n;p++){if(lab[p]!==bestL)continue;const x=p%w,y=(p/w)|0,a=x+y,b=x-y;
+    if(a<tl[2])tl=[x,y,a];if(a>br[2])br=[x,y,a];if(b>tr[2])tr=[x,y,b];if(b<bl[2])bl=[x,y,b]}
+  const Q=[tl,tr,br,bl].map(([x,y])=>[(x+.5)/w,(y+.5)/h]),A=quadArea(Q);
+  if(A>.92||A<.12)return null;
+  return Q;
+  }catch(e){return null}
+}
+// Nắn thẳng: biến đổi phối cảnh từ 4 góc về hình chữ nhật
+function homog(S,D){const A=[],B=[];
+  for(let i=0;i<4;i++){const [x,y]=D[i],[u,v]=S[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v)}
+  for(let c=0;c<8;c++){let m=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[m][c]))m=r;
+    [A[c],A[m]]=[A[m],A[c]];[B[c],B[m]]=[B[m],B[c]];
+    for(let r=0;r<8;r++){if(r===c)continue;const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];B[r]-=f*B[c]}}
+  return B.map((b,i)=>b/A[i][i]);
+}
+function warp(src,Q){
+  const W=src.width,H=src.height,P=Q.map(([x,y])=>[x*W,y*H]),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const ow=Math.max(8,Math.round((dist(P[0],P[1])+dist(P[3],P[2]))/2)),oh=Math.max(8,Math.round((dist(P[0],P[3])+dist(P[1],P[2]))/2));
+  const h=homog(P,[[0,0],[ow,0],[ow,oh],[0,oh]]),sd=src.getContext('2d').getImageData(0,0,W,H).data;
+  const out=document.createElement('canvas');out.width=ow;out.height=oh;const ox=out.getContext('2d'),od=ox.createImageData(ow,oh),o=od.data,W4=W*4;
+  for(let y=0;y<oh;y++){const yy=y+.5;for(let x=0;x<ow;x++){const xx=x+.5,z=h[6]*xx+h[7]*yy+1;
+    let u=(h[0]*xx+h[1]*yy+h[2])/z-.5,v=(h[3]*xx+h[4]*yy+h[5])/z-.5;
+    u=u<0?0:u>W-1.001?W-1.001:u;v=v<0?0:v>H-1.001?H-1.001:v;
+    const x0=u|0,y0=v|0,fx=u-x0,fy=v-y0,i0=(y0*W+x0)*4,i1=i0+W4,k=(y*ow+x)*4;
+    for(let c=0;c<3;c++){const a=sd[i0+c]+(sd[i0+4+c]-sd[i0+c])*fx,b=sd[i1+c]+(sd[i1+4+c]-sd[i1+c])*fx;o[k+c]=a+(b-a)*fy}
+    o[k+3]=255}}
+  ox.putImageData(od,0,0);return out;
+}
+const cropOn=()=>$('crop').checked;
+function pipe(src,p,scan,rot){let c=src;if(cropOn()&&p.quad)c=warp(src,p.quad);if(scan)c=scanify(c);return rot?rotated(c,p.rot):c}
+const qk=p=>cropOn()&&p.quad?p.quad.map(a=>a[0].toFixed(4)+','+a[1].toFixed(4)).join(';'):'f';
+function thumbOf(p){const scan=$('scan').checked,key=qk(p)+'|'+scan;if(p.tkey!==key){p.turl=pipe(p.tc,p,scan,false).toDataURL('image/jpeg',.8);p.tkey=key}return p.turl}
+
+async function fullCanvas(file){const img=await loadImg(file);const c=toCanvas(img,MAX);URL.revokeObjectURL(img.src);return c}
+// Chụp 1 ảnh: thêm thẳng vào danh sách trang
+async function addFiles(list){
+  const files=[...list]; if(!files.length)return;
+  const busy=$('busy'); busy.hidden=false;
+  for(let n=0;n<files.length;n++){
+    busy.textContent='Đang xử lý ảnh '+(n+1)+'/'+files.length+'…';
+    try{const c=await fullCanvas(files[n]);const t=shrink(c,320);
+      pages.push({id:++uid,c,rot:0,tc:t,quad:detectQuad(t)});}
+    catch(e){setMsg('Có ảnh không đọc được, em bỏ qua ảnh đó.','err')}
+    render();
+  }
+  busy.hidden=true;
+}
+// Chọn nhiều ảnh: đưa vào khu duyệt, chỉ giữ ảnh nhỏ để xem nhanh, ảnh lớn mở khi cần
+const staged=[];
+async function stageFiles(list){
+  const files=[...list]; if(!files.length)return;
+  $('stage').hidden=false; const sb=$('sbusy'); sb.hidden=false;
+  for(let n=0;n<files.length;n++){
+    sb.textContent='Đang mở ảnh '+(n+1)+'/'+files.length+'…';
+    try{const img=await loadImg(files[n]);const t=toCanvas(img,320);URL.revokeObjectURL(img.src);
+      staged.push({id:++uid,file:files[n],c:null,rot:0,keep:true,tc:t,quad:detectQuad(t)});}
+    catch(e){setMsg('Có ảnh không đọc được, em bỏ qua ảnh đó.','err')}
+    renderStage();
+  }
+  sb.hidden=true;
+  $('stage').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderStage(){
+  const g=$('sgrid');g.textContent='';
+  staged.forEach((p,i)=>{
+    const el=document.createElement('div');el.className='pg'+(p.keep?'':' off');
+    el.innerHTML='<button class="im" aria-label="Mở xem ảnh"><span class="no"></span><img alt=""></button><button class="keep"></button>';
+    el.querySelector('.no').textContent=i+1;
+    const im=el.querySelector('img');im.src=thumbOf(p);im.style.transform='rotate('+p.rot+'deg)';
+    el.querySelector('.im').onclick=()=>openView(i,'stage');
+    const k=el.querySelector('.keep');k.textContent=p.keep?'✓ Giữ':'Đã bỏ';k.setAttribute('aria-pressed',p.keep);
+    k.onclick=()=>{p.keep=!p.keep;renderStage()};
+    g.appendChild(el);
+  });
+  const n=staged.filter(p=>p.keep).length;
+  $('scount').textContent='Giữ '+n+'/'+staged.length+' ảnh';
+  $('sadd').textContent=n?'Thêm '+n+' ảnh vào PDF':'Chưa chọn ảnh nào';
+  $('sadd').disabled=!n;
+  $('sall').textContent=n===staged.length?'Bỏ chọn tất cả':'Chọn tất cả';
+  if(!staged.length)$('stage').hidden=true;
+}
+$('sall').onclick=()=>{const all=staged.every(p=>p.keep);staged.forEach(p=>{p.keep=!all});renderStage()};
+$('sdrop').onclick=()=>{staged.length=0;renderStage()};
+$('sadd').onclick=async()=>{
+  const keep=staged.filter(p=>p.keep); if(!keep.length)return;
+  const btn=$('sadd'),sb=$('sbusy');btn.disabled=true;sb.hidden=false;
+  for(let n=0;n<keep.length;n++){
+    sb.textContent='Đang thêm ảnh '+(n+1)+'/'+keep.length+'…';
+    const p=keep[n];
+    try{if(!p.c)p.c=await fullCanvas(p.file);pages.push({id:p.id,c:p.c,rot:p.rot,tc:p.tc,quad:p.quad,turl:p.turl,tkey:p.tkey,eurl:p.eurl})}
+    catch(e){setMsg('Có ảnh không đọc được, em bỏ qua ảnh đó.','err')}
+  }
+  staged.length=0;sb.hidden=true;renderStage();render();
+  setMsg('Đã thêm '+keep.length+' ảnh. Kiểm tra thứ tự rồi bấm Tạo PDF.','ok');
+  $('grid').scrollIntoView({behavior:'smooth',block:'start'});
+};
+$('cam').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+$('pick').addEventListener('change',e=>{stageFiles(e.target.files);e.target.value=''});
+
+function render(){
+  const g=$('grid');
+  g.textContent='';
+  pages.forEach((p,i)=>{
+    const el=document.createElement('div');el.className='pg';
+    el.innerHTML='<button class="im" aria-label="Mở xem trang"><span class="no"></span><img alt=""></button><div class="tools"><button title="Xoay" aria-label="Xoay trang">↻</button><button title="Lên trước" aria-label="Chuyển lên trước">←</button><button title="Ra sau" aria-label="Chuyển ra sau">→</button><button class="del" title="Xoá" aria-label="Xoá trang">✕</button></div>';
+    el.querySelector('.no').textContent=i+1;
+    const im=el.querySelector('img');im.src=thumbOf(p);im.style.transform='rotate('+p.rot+'deg)';
+    const [rb,lb,nb,db_]=el.querySelectorAll('.tools button');
+    lb.disabled=i===0;nb.disabled=i===pages.length-1;
+    el.querySelector('.im').onclick=()=>openView(i);
+    rb.onclick=()=>{p.rot=(p.rot+90)%360;render()};
+    lb.onclick=()=>{[pages[i-1],pages[i]]=[pages[i],pages[i-1]];render()};
+    nb.onclick=()=>{[pages[i+1],pages[i]]=[pages[i],pages[i+1]];render()};
+    db_.onclick=()=>{pages.splice(i,1);render()};
+    g.appendChild(el);
+  });
+  $('empty').hidden=pages.length>0;
+  $('make').disabled=!pages.length;
+  $('make').textContent=pages.length?'Tạo PDF ('+pages.length+' trang)':'Tạo PDF';
+  $('clear').hidden=!pages.length;
+}
+// Xem từng trang to, đúng như sẽ in vào PDF (đã xoay, đã làm trắng nếu bật)
+let vi=-1, vmode='pages';
+const vlist=()=>vmode==='stage'?staged:pages;
+async function showView(){
+  const L=vlist(), p=L[vi]; if(!p){closeView();return}
+  const scan=$('scan').checked, key=qk(p)+'|'+scan+'|'+p.rot, st=vmode==='stage';
+  $('vno').textContent=(st?'Ảnh ':'Trang ')+(vi+1)+'/'+L.length+(cropOn()&&p.quad?' · đã cắt':'')+(scan?' · đã làm trắng':'');
+  $('vprev').disabled=vi===0; $('vnext').disabled=vi===L.length-1;
+  const k=$('vkeep');k.hidden=!st;
+  if(st){k.textContent=p.keep?'✓ Giữ ảnh này':'Đã bỏ · bấm để giữ';k.className=p.keep?'pri':''}
+  if(p.vkey!==key){
+    if(!p.c){$('vimg').removeAttribute('src');$('vtip').textContent='Đang mở ảnh…';try{p.c=await fullCanvas(p.file)}catch(e){$('vtip').textContent='Không mở được ảnh này';return}}
+    p.vurl=pipe(p.c,p,scan,true).toDataURL('image/jpeg',.9); p.vkey=key;
+  }
+  if(vlist()[vi]!==p)return;
+  $('vimg').src=p.vurl; $('vtip').textContent='Bấm vào ảnh để phóng to / thu nhỏ · vuốt để sang ảnh khác';
+}
+function openView(i,mode){vmode=mode||'pages';vi=i;$('vbox').classList.remove('zoom');$('view').hidden=false;document.body.style.overflow='hidden';$('vimg').removeAttribute('src');setTimeout(()=>{showView();$('vclose').focus()},10)}
+function closeView(){vi=-1;$('view').hidden=true;document.body.style.overflow=''}
+function stepView(d){const n=vi+d;if(n<0||n>=vlist().length)return;vi=n;$('vbox').classList.remove('zoom');showView()}
+$('vprev').onclick=()=>stepView(-1);$('vnext').onclick=()=>stepView(1);$('vclose').onclick=closeView;
+$('vrot').onclick=()=>{const p=vlist()[vi];if(!p)return;p.rot=(p.rot+90)%360;render();renderStage();showView()};
+$('vkeep').onclick=()=>{const p=staged[vi];if(!p)return;p.keep=!p.keep;renderStage();showView()};
+$('vbox').onclick=e=>{if(e.target.id==='vimg')$('vbox').classList.toggle('zoom');else closeView()};
+document.addEventListener('keydown',e=>{if(!$('edit').hidden){if(e.key==='Escape')closeEdit();return}if(vi<0)return;if(e.key==='Escape')closeView();else if(e.key==='ArrowLeft')stepView(-1);else if(e.key==='ArrowRight')stepView(1)});
+let tx=null;$('vbox').addEventListener('touchstart',e=>{tx=e.touches.length===1&&!$('vbox').classList.contains('zoom')?e.touches[0].clientX:null},{passive:true});
+$('vbox').addEventListener('touchend',e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>60)stepView(dx<0?1:-1);tx=null},{passive:true});
+
+$('scan').addEventListener('change',()=>{render();renderStage();if(vi>=0)showView()});
+$('crop').addEventListener('change',()=>{render();renderStage();if(vi>=0)showView()});
+
+// Khung chỉnh 4 góc
+const FULL=[[0,0],[1,0],[1,1],[0,1]];
+let ep=null,eq=null;
+const EH=[...document.querySelectorAll('.eh')];
+async function openEdit(){
+  const p=vlist()[vi];if(!p)return;
+  if(!p.c){try{p.c=await fullCanvas(p.file)}catch(e){return}}
+  ep=p;eq=(p.quad||FULL).map(a=>a.slice());
+  if(!p.eurl)p.eurl=shrink(p.c,1200).toDataURL('image/jpeg',.85);
+  $('edit').hidden=false;const im=$('eimg');im.onload=layoutEdit;im.src=p.eurl;if(im.complete&&im.naturalWidth)layoutEdit();
+}
+function closeEdit(){$('edit').hidden=true;ep=null}
+function layoutEdit(){const b=$('ebox'),im=$('eimg');if(!im.naturalWidth)return;
+  const aw=b.clientWidth-48,ah=b.clientHeight-48,r=im.naturalWidth/im.naturalHeight;let w=aw,h=w/r;if(h>ah){h=ah;w=h*r}
+  const s=$('estage');s.style.width=w+'px';s.style.height=h+'px';drawEdit()}
+function drawEdit(){
+  $('epoly').setAttribute('points',eq.map(([x,y])=>x+','+y).join(' '));
+  $('emask').setAttribute('d','M0 0H1V1H0Z M'+eq.map(([x,y])=>x+' '+y).join(' L')+'Z');
+  EH.forEach((h,i)=>{h.style.left=eq[i][0]*100+'%';h.style.top=eq[i][1]*100+'%'})}
+EH.forEach((h,i)=>{h.addEventListener('pointerdown',e=>{e.preventDefault();try{h.setPointerCapture(e.pointerId)}catch(_){}
+  const r=$('estage').getBoundingClientRect();
+  const mv=ev=>{eq[i]=[Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(ev.clientY-r.top)/r.height))];drawEdit()};
+  const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up)};
+  h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)})});
+$('vcrop').onclick=openEdit;
+$('ecancel').onclick=closeEdit;
+$('eauto').onclick=()=>{if(!ep)return;const q=detectQuad(ep.tc);eq=(q||FULL).map(a=>a.slice());drawEdit();if(!q)$('vtip').textContent='Không tự tìm được phiếu, anh kéo 4 góc giúp em.'};
+$('efull').onclick=()=>{eq=FULL.map(a=>a.slice());drawEdit()};
+$('edone').onclick=()=>{if(!ep)return;
+  const full=eq.every((a,i)=>Math.abs(a[0]-FULL[i][0])<.005&&Math.abs(a[1]-FULL[i][1])<.005);
+  if(quadArea(eq)<.01){return}
+  ep.quad=full?null:eq.map(a=>a.slice());if(!full)$('crop').checked=true;
+  closeEdit();render();renderStage();showView()};
+addEventListener('resize',()=>{if(!$('edit').hidden)layoutEdit()});
+let clearArm=0;
+$('clear').addEventListener('click',()=>{if(Date.now()-clearArm<4000){pages.length=0;render();$('clear').textContent='Xoá hết trang';return}clearArm=Date.now();$('clear').textContent='Bấm lần nữa để xoá';setTimeout(()=>{$('clear').textContent='Xoá hết trang'},4000)});
+
+function setMsg(t,cls){const m=$('msg');m.textContent=t;m.className=cls||''}
+function cleanName(s){s=(s||'').trim().replace(/\.pdf$/i,'').replace(/[^\p{L}\p{N} ._-]+/gu,'_').replace(/\s+/g,' ').slice(0,120);return (s||'Phieu_'+today())+'.pdf'}
+const fmtSize=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const fmtTime=ms=>{const d=new Date(ms);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+
+$('make').addEventListener('click',async()=>{
+  if(!pages.length)return;
+  if(!window.jspdf){setMsg('Chưa tải xong thư viện tạo PDF, anh thử lại sau vài giây.','err');return}
+  const btn=$('make');btn.disabled=true;$('shareNow').hidden=true;
+  const scan=$('scan').checked, name=cleanName($('name').value);
+  try{
+    const {jsPDF}=window.jspdf; let doc=null; const M=5;
+    for(let i=0;i<pages.length;i++){
+      setMsg('Đang dựng trang '+(i+1)+'/'+pages.length+'…');
+      await new Promise(r=>setTimeout(r,20));
+      const p=pages[i]; const c=pipe(p.c,p,scan,true);
+      const land=c.width>c.height, o=land?'l':'p', W=land?297:210, H=land?210:297;
+      if(!doc)doc=new jsPDF({orientation:o,unit:'mm',format:'a4',compress:true});else doc.addPage('a4',o);
+      const s=Math.min((W-2*M)/c.width,(H-2*M)/c.height), w=c.width*s, h=c.height*s;
+      doc.addImage(c.toDataURL('image/jpeg',scan?.8:.85),'JPEG',(W-w)/2,(H-h)/2,w,h,undefined,'FAST');
+    }
+    const blob=new Blob([doc.output('blob')],{type:'application/pdf'});
+    lastFile={name,blob};$('shareNow').hidden=false;
+    if(!token)setMsg('Đã tạo “'+name+'” ('+fmtSize(blob.size)+'). Chưa lưu vào kho vì chưa nhập mã truy cập (xem cuối trang). Anh vẫn bấm Chia sẻ được.','err');
+    else{
+      setMsg('Đang lưu vào kho… ('+fmtSize(blob.size)+')');
+      try{const u=await upload(blob,name);blobCache[u.sha]=blob;
+        setMsg('Đã lưu “'+name+'” vào kho riêng tư.','ok');pages.length=0;render();$('name').value='Phieu_'+today();loadList()}
+      catch(e){setMsg('Chưa lưu được vào kho: '+e.message+' Anh vẫn bấm Chia sẻ được, các trang vẫn còn để lưu lại.','err')}
+    }
+  }catch(e){setMsg('Lỗi khi tạo PDF: '+(e&&e.message||e),'err')}
+  btn.disabled=!pages.length;
+});
+
+/* ---------- kho lưu: repo riêng tư scan-pdf trên GitHub ---------- */
+const GH={owner:'hunglq2004hy-creator',repo:'scan-pdf',dir:'pdfs',branch:'main'};
+const TK='scan-pdf.token';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
+let token=lsGet(TK)||'', conn='', lastFile=null;
+const blobCache={};
+const enc=p=>p.split('/').map(encodeURIComponent).join('/');
+const ghErr=s=>s===401?'Mã truy cập sai hoặc đã hết hạn, anh tạo mã mới rồi nhập lại.':s===403?'Mã truy cập chưa có quyền ghi vào kho scan-pdf.':s===404?'Không thấy kho scan-pdf, hoặc mã chưa được cấp quyền vào kho này.':(s===409||s===422)?'Kho vừa thay đổi, anh thử lại.':'Lỗi kết nối GitHub ('+s+').';
+async function gh(path,o={}){
+  let r;
+  try{r=await fetch('https://api.github.com/repos/'+GH.owner+'/'+GH.repo+path,{method:o.method||'GET',body:o.body,cache:'no-store',
+    headers:{'Authorization':'Bearer '+token,'Accept':o.accept||'application/vnd.github+json',...(o.body?{'Content-Type':'application/json'}:{})}})}
+  catch(e){const x=new Error('Không kết nối được GitHub. Kiểm tra mạng rồi thử lại.');x.status=0;throw x}
+  if(!r.ok){const x=new Error(ghErr(r.status));x.status=r.status;throw x}
+  return r;
+}
+const b64=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]||'');f.onerror=()=>rej(f.error);f.readAsDataURL(blob)});
+const stamp=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+'.'+pad(d.getMinutes());
+function parseName(fn){const m=/^(\d{4})-(\d{2})-(\d{2}) (\d{2})\.(\d{2}) (.+)$/.exec(fn);
+  return m?{name:m[6],ms:new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime()}:{name:fn,ms:0}}
+async function upload(blob,name){
+  if(blob.size>95*1048576)throw new Error('File quá lớn (trên 95 MB), anh chia thành nhiều file nhỏ hơn.');
+  const content=await b64(blob), base=stamp(new Date())+' '+name.replace(/\.pdf$/i,'');
+  let busyTry=0;
+  for(let n=1;n<10;n++){const fn=base+(n>1?' ('+n+')':'')+'.pdf';
+    try{const j=await (await gh('/contents/'+enc(GH.dir+'/'+fn),{method:'PUT',body:JSON.stringify({message:'Thêm '+fn,content,branch:GH.branch})})).json();
+      return {sha:j.content.sha,path:j.content.path}}
+    catch(e){if(e.status===409){await new Promise(r=>setTimeout(r,1500));n--;if(++busyTry>3)throw e;continue}if(e.status!==422)throw e}}
+  throw new Error('Đã có file trùng tên, anh đổi tên rồi lưu lại.');
+}
+async function loadList(){
+  if(!token){conn='';docs=[];renderConn();renderList();return}
+  $('sub').textContent='Đang tải danh sách…';
+  try{const a=await (await gh('/contents/'+enc(GH.dir)+'?ref='+GH.branch)).json();
+    docs=(Array.isArray(a)?a:[]).filter(x=>x.type==='file'&&/\.pdf$/i.test(x.name))
+      .map(x=>({path:x.path,sha:x.sha,size:x.size,file:x.name,...parseName(x.name)})).sort((p,q)=>q.ms-p.ms||q.file.localeCompare(p.file));conn='ok'}
+  catch(e){if(e.status===404){try{await gh('');docs=[];conn='ok'}catch(e2){conn=e2.message}}else conn=e.message}
+  renderConn();renderList();
+}
+async function blobOf(d){if(blobCache[d.sha])return blobCache[d.sha];
+  const b=await (await gh('/contents/'+enc(d.path)+'?ref='+GH.branch,{accept:'application/vnd.github.raw+json'})).blob();
+  if(!b.size)throw new Error('File trống.');return blobCache[d.sha]=new Blob([b],{type:'application/pdf'})}
+async function renameFile(d,nn){
+  const nf=(d.ms?stamp(new Date(d.ms))+' ':'')+nn, np=GH.dir+'/'+nf;
+  if(docs.some(x=>x.path===np))throw new Error('Đã có file tên này.');
+  const ref=await (await gh('/git/ref/heads/'+GH.branch)).json(), head=ref.object.sha;
+  const com=await (await gh('/git/commits/'+head)).json();
+  const tree=await (await gh('/git/trees',{method:'POST',body:JSON.stringify({base_tree:com.tree.sha,tree:[{path:np,mode:'100644',type:'blob',sha:d.sha},{path:d.path,mode:'100644',type:'blob',sha:null}]})})).json();
+  const nc=await (await gh('/git/commits',{method:'POST',body:JSON.stringify({message:'Đổi tên '+d.file+' thành '+nf,tree:tree.sha,parents:[head]})})).json();
+  await gh('/git/refs/heads/'+GH.branch,{method:'PATCH',body:JSON.stringify({sha:nc.sha})});
+}
+const delFile=d=>gh('/contents/'+enc(d.path),{method:'DELETE',body:JSON.stringify({message:'Xoá '+d.file,sha:d.sha,branch:GH.branch})});
+
+/* ---------- chia sẻ: bảng chia sẻ của điện thoại (Zalo, Messenger…), máy tính thì tải về ---------- */
+function sendFile(name,blob){
+  const file=new File([blob],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]}))
+    return navigator.share({files:[file],title:name}).then(()=>{setMsg('Đã gửi “'+name+'”.','ok');return 'sent'},e=>{if(e&&e.name==='AbortError')return 'cancel';if(e&&e.name==='NotAllowedError')return 'again';setMsg('Không chia sẻ được: '+(e&&e.message||e),'err');return 'fail'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);setMsg('Đã tải “'+name+'” về máy.','ok');return Promise.resolve('saved');
+}
+$('shareNow').addEventListener('click',()=>{if(lastFile)sendFile(lastFile.name,lastFile.blob)});
+
+function renderList(){
+  const L=$('list');L.textContent='';
+  if(!token){$('sub').textContent='Nhập mã truy cập ở cuối trang để lưu và xem lại file trong kho.';return}
+  if(conn&&conn!=='ok'){$('sub').textContent='Chưa mở được kho: '+conn;return}
+  $('sub').textContent=docs.length?docs.length+' file, mới nhất ở trên.':'Chưa có file nào. File anh tạo sẽ hiện ở đây.';
+  docs.forEach(d=>{
+    const r=document.createElement('div');r.className='row';
+    r.innerHTML='<div><b></b><div class="ren" hidden><input type="text" aria-label="Tên file mới"><button class="ok pri">Lưu</button><button class="no">Huỷ</button></div><span class="meta"></span></div><div class="acts"><button class="d pri">Chia sẻ</button><button class="e">Đổi tên</button><button class="n">Lấy tên</button><button class="x">Xoá</button></div>';
+    const nb_=r.querySelector('b'),ren=r.querySelector('.ren'),ri=ren.querySelector('input');nb_.textContent=d.name;
+    const endRen=()=>{ren.hidden=true;nb_.hidden=false};
+    r.querySelector('.e').onclick=()=>{ri.value=d.name.replace(/\.pdf$/i,'');nb_.hidden=true;ren.hidden=false;ri.focus();ri.select()};
+    ren.querySelector('.no').onclick=endRen;
+    const saveRen=async()=>{const nn=cleanName(ri.value);if(nn===d.name){endRen();return}
+      const ok=ren.querySelector('.ok');ok.disabled=true;
+      try{await renameFile(d,nn);setMsg('Đã đổi tên thành “'+nn+'”.','ok');loadList()}catch(e){setMsg('Không đổi được tên: '+e.message,'err');ok.disabled=false}};
+    ren.querySelector('.ok').onclick=saveRen;
+    ri.addEventListener('keydown',e=>{if(e.key==='Enter')saveRen();else if(e.key==='Escape')endRen()});
+    r.querySelector('.meta').textContent=(d.ms?fmtTime(d.ms)+' · ':'')+fmtSize(d.size||0);
+    const bd=r.querySelector('.d'),bx=r.querySelector('.x');
+    const ready=()=>{bd.disabled=false;bd.textContent='Gửi file';bd.classList.add('go')};
+    bd.onclick=async()=>{
+      if(blobCache[d.sha]){const k=await sendFile(d.name,blobCache[d.sha]);if(k==='again')ready();return}
+      bd.disabled=true;bd.textContent='Đang tải…';
+      try{const b=await blobOf(d);const k=await sendFile(d.name,b);if(k==='again'){ready();setMsg('Đã tải xong, anh bấm “Gửi file” để chọn Zalo, Messenger…','ok')}else{bd.disabled=false;bd.textContent='Chia sẻ'}}
+      catch(e){setMsg('Không tải được file: '+e.message,'err');bd.disabled=false;bd.textContent='Chia sẻ'}};
+    r.querySelector('.n').onclick=()=>{$('ask').textContent='Đọc file “'+d.name+'” trong kho scan-pdf trên GitHub';copyAsk()};
+    let arm=0;
+    bx.onclick=async()=>{if(Date.now()-arm>4000){arm=Date.now();bx.textContent='Bấm lại để xoá';setTimeout(()=>{bx.textContent='Xoá'},4000);return}
+      bx.disabled=true;try{await delFile(d);setMsg('Đã xoá “'+d.name+'”.','ok');loadList()}catch(e){setMsg('Không xoá được: '+e.message,'err');bx.disabled=false}};
+    L.appendChild(r);
+  });
+}
+async function copyAsk(){try{await navigator.clipboard.writeText($('ask').textContent);setMsg('Đã chép câu nhắn. Dán vào cuộc trò chuyện với Claude.','ok')}catch(e){setMsg('Không chép tự động được, anh bôi đen câu nhắn để chép.','err')}}
+$('copy').addEventListener('click',copyAsk);
+
+/* ---------- mã truy cập ---------- */
+function renderConn(){
+  const st=$('cstat');$('cform').hidden=true;
+  if(!token){st.textContent='Chưa nhập mã truy cập. Anh vẫn tạo và chia sẻ PDF được, nhưng file chưa được lưu vào kho.';st.className='sub err';$('tedit').textContent='Nhập mã truy cập';$('tdel').hidden=true;$('thelp').open=true;return}
+  $('tedit').textContent='Đổi mã';$('tdel').hidden=false;
+  if(conn==='ok'){st.textContent='Đã kết nối kho riêng tư scan-pdf. File tạo xong sẽ tự lưu vào đây.';st.className='sub ok';$('thelp').open=false}
+  else if(conn){st.textContent=conn;st.className='sub err'}
+  else{st.textContent='Đang kiểm tra mã…';st.className='sub'}
+}
+$('tedit').onclick=()=>{$('cform').hidden=false;$('tok').value='';$('tok').focus()};
+$('tcancel').onclick=()=>{$('cform').hidden=true};
+const saveTok=()=>{const v=$('tok').value.trim();
+  if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){$('cstat').textContent='Mã chưa đúng. Mã của GitHub bắt đầu bằng github_pat_ và khá dài.';$('cstat').className='sub err';return}
+  token=v;lsSet(TK,v);conn='';renderConn();loadList()};
+$('tsave').onclick=saveTok;
+$('tok').addEventListener('keydown',e=>{if(e.key==='Enter')saveTok()});
+let delArm=0;
+$('tdel').onclick=()=>{if(Date.now()-delArm>4000){delArm=Date.now();$('tdel').textContent='Bấm lại để gỡ';setTimeout(()=>{$('tdel').textContent='Gỡ mã khỏi máy này'},4000);return}
+  token='';lsSet(TK,'');conn='';$('tdel').textContent='Gỡ mã khỏi máy này';renderConn();renderList()};
+
+renderConn();loadList();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+}
+</script>
+</body>
+</html>
