@@ -364,7 +364,10 @@ function renderHome(){
    <div class="sbar" role="img" aria-label="Tiền mặt ${esc(fmt(cash))}, ngân hàng và ví ${esc(fmt(bank))}">${none?'':`<i style="flex:${cs}"></i><i style="flex:${bs}"></i>`}</div></header>
    <div class="qa"><button class="e" data-act="add" data-t="chi"><span class="ci">${svg('minus')}</span>Chi</button><button class="i" data-act="add" data-t="thu"><span class="ci">${svg('cong')}</span>Thu</button><button data-act="withdraw"><span class="ci">${svg('xfer')}</span>Chuyển / Rút</button></div>`;
   if(mode==='wait'){view==='home'&&($('#view').innerHTML=h+`<section class="s"><div class="skel"></div><div class="skel" style="width:70%"></div><p class="note">Đang tải dữ liệu…</p></section>`);return}
-  if(!STANDALONE&&lsGet('so-chi-tieu.hideInstall')!=='1')h+=`<section class="s"><div class="card"><p class="t">Cài app ra màn hình chính</p><p class="m">Trong Safari: bấm <b>Chia sẻ</b> → <b>Thêm vào MH chính</b> → <b>Thêm</b>. Sau đó mở app bằng biểu tượng tờ tiền rồi mới nhập dữ liệu.</p><div class="row"><button class="ghost" data-act="hideInstall">Để sau</button></div></div></section>`;
+  if(!STANDALONE&&lsGet('so-chi-tieu.hideInstall')!=='1')h+=hasData()
+    ?`<section class="s"><div class="card"><p class="t">Cài app ra màn hình chính</p><p class="m">Bấm <b>Chép dữ liệu</b>, rồi <b>Chia sẻ</b> → <b>Thêm vào MH chính</b> → <b>Thêm</b>. Mở app bằng biểu tượng tờ tiền và bấm <b>Dán dữ liệu từ Safari</b>.</p><div class="row"><button class="pri" data-act="copyMove">Chép dữ liệu để chuyển sang app</button><button class="ghost" data-act="hideInstall">Để sau</button></div></div></section>`
+    :`<section class="s"><div class="card"><p class="t">Cài app ra màn hình chính</p><p class="m">Trong Safari: bấm <b>Chia sẻ</b> → <b>Thêm vào MH chính</b> → <b>Thêm</b>. Sau đó mở app bằng biểu tượng tờ tiền rồi mới nhập dữ liệu.</p><div class="row"><button class="ghost" data-act="hideInstall">Để sau</button></div></div></section>`;
+  if(STANDALONE&&!hasData())h+=`<section class="s"><div class="card"><p class="t">Chuyển dữ liệu từ Safari</p><p class="m">Đã dùng Sổ chi tiêu trong Safari? Mở trang đó trong Safari, bấm <b>Chép dữ liệu để chuyển sang app</b>, rồi quay lại đây bấm nút dưới.</p><div class="row"><button class="pri" data-act="pasteMove">Dán dữ liệu từ Safari</button></div></div></section>`;
   if(!TX.length&&!meta().accounts)h+=`<section class="s"><div class="card"><p class="t">Bắt đầu nào!</p><p class="m">Nhập số tiền đang có trong ví và trong từng tài khoản ngân hàng, sau đó ghi lại mỗi khoản chi hoặc thu. App tự tính số dư cho bạn.</p><div class="row"><button class="pri" data-act="go" data-v="settings">Nhập số dư ban đầu</button></div></div></section>`;
   const tb0=+meta().budgetTotal||0,rem=tb0?tb0-ag.exp:ag.inc-ag.exp;
   h+=`<section class="s"><div class="sh"><h2>Tháng ${M}</h2><button class="lnk" data-act="goStats">Xem thống kê</button></div>
@@ -485,8 +488,9 @@ function renderSettings(){
    <section class="s"><div class="sh"><h2>Dữ liệu</h2></div><div class="sync"><i class="dot ${st[0]}"></i><p style="margin:0">${st[1]}</p></div>
    <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="ghost" data-act="export">Sao lưu dữ liệu</button><button class="ghost" data-act="import">Khôi phục từ bản sao lưu</button></div></section>
    <section class="s"><div class="sh"><h2>Cài lên màn hình iPhone</h2></div>
-   <div class="icn"><img src="icon-180.png" width="84" height="84" alt="Biểu tượng tờ tiền xanh lá có ký hiệu đô la ở giữa"><div>${STANDALONE?'<p class="t">Đã cài lên màn hình chính</p><p class="m">Bạn đang dùng app từ biểu tượng tờ tiền. Dữ liệu lưu trong app này.</p>':'<p class="t">Chưa cài lên màn hình chính</p><p class="m">Làm theo 3 bước dưới để có biểu tượng tờ tiền.</p>'}</div></div>
-   ${STANDALONE?'':`<ol class="steps"><li>Mở trang này bằng <b>Safari</b>.</li><li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở thanh dưới.</li><li>Kéo xuống chọn <b>Thêm vào MH chính</b>, rồi bấm <b>Thêm</b>.</li></ol>
+   <div class="icn"><img src="icon-180.png" width="84" height="84" alt="Biểu tượng tờ tiền xanh lá có ký hiệu đô la ở giữa"><div>${STANDALONE?'<p class="t">Đã cài lên màn hình chính</p><p class="m">Bạn đang dùng app từ biểu tượng tờ tiền. Dữ liệu lưu trong app này.</p>':'<p class="t">Chưa cài lên màn hình chính</p><p class="m">Làm theo các bước dưới để có biểu tượng tờ tiền.</p>'}</div></div>
+   ${STANDALONE?`<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="ghost" data-act="pasteMove">Dán dữ liệu từ Safari</button></div>`:`<ol class="steps">${hasData()?'<li>Bấm <b>Chép dữ liệu để chuyển sang app</b> ở dưới.</li>':''}<li>Mở trang này bằng <b>Safari</b>.</li><li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở thanh dưới.</li><li>Kéo xuống chọn <b>Thêm vào MH chính</b>, rồi bấm <b>Thêm</b>.</li>${hasData()?'<li>Mở app bằng biểu tượng tờ tiền, bấm <b>Dán dữ liệu từ Safari</b>.</li>':''}</ol>
+   ${hasData()?'<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="pri" data-act="copyMove">Chép dữ liệu để chuyển sang app</button></div>':''}
    <p class="note">Sau khi cài, hãy mở app bằng biểu tượng tờ tiền và nhập dữ liệu ở đó: iPhone lưu dữ liệu của app ngoài màn hình chính riêng với Safari.</p>`}</section>`;
   $('#view').innerHTML=h;
 }
@@ -640,10 +644,20 @@ async function saveFile(txt){const name='so-chi-tieu-'+today()+'.json';let file=
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Đã tạo file sao lưu')}
 function importDlg(){
   openDlg('Khôi phục dữ liệu',`<label class="fl"><span class="lab">Chọn file sao lưu (.json)</span><input type="file" id="imFile" accept=".json,application/json,text/plain"></label><p class="hint">Hoặc dán nội dung bản sao lưu vào ô dưới. Dữ liệu sẽ được gộp vào dữ liệu hiện có, giao dịch trùng sẽ không bị nhân đôi.</p><textarea name="imTxt" aria-label="Nội dung sao lưu"></textarea>`,{ok:'Khôi phục',
-   submit:f=>{let o;try{o=JSON.parse(f.imTxt.value)}catch(e){return 'Nội dung không đúng định dạng sao lưu'}
-     if(!isObj(o)||!isObj(o.docs))return 'Nội dung không đúng định dạng sao lưu';let k=0;
-     for(const id in o.docs)if((id==='meta'||/^m-\d{4}-\d{2}$/.test(id))&&isObj(o.docs[id])){patch(id,o.docs[id]);k++}
-     if(!k)return 'Không tìm thấy dữ liệu trong bản sao lưu';toast('Đã khôi phục dữ liệu')}})}
+   submit:f=>{const r=applyBackup(f.imTxt.value);if(typeof r==='string')return r;toast('Đã khôi phục dữ liệu')}})}
+const hasData=()=>TX.length>0||!!meta().accounts;
+function applyBackup(txt){let o;try{o=JSON.parse(txt)}catch(e){return 'Nội dung không đúng định dạng sao lưu'}
+  if(!isObj(o)||!isObj(o.docs))return 'Nội dung không đúng định dạng sao lưu';let k=0;
+  for(const id in o.docs)if((id==='meta'||/^m-\d{4}-\d{2}$/.test(id))&&isObj(o.docs[id])){patch(id,o.docs[id]);k++}
+  return k||'Không tìm thấy dữ liệu trong bản sao lưu'}
+function copyMove(){const txt=JSON.stringify({app:'so-chi-tieu',v:1,at:new Date().toISOString(),docs});
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>openDlg('Đã chép dữ liệu',
+   `<ol class="steps"><li>Bấm <b>Chia sẻ</b> → <b>Thêm vào MH chính</b> → <b>Thêm</b>.</li><li>Mở app bằng <b>biểu tượng tờ tiền</b>.</li><li>Bấm <b>Dán dữ liệu từ Safari</b>, rồi bấm chữ <b>Dán</b> mà iPhone hiện ra.</li></ol><p class="note">Trước khi dán, đừng sao chép thứ gì khác. Nếu lỡ, quay lại đây bấm chép lần nữa. Dữ liệu trong Safari vẫn giữ nguyên.</p>`,
+   {ok:'Đã hiểu',cancel:false,nofocus:1,submit:()=>{}})).catch(()=>{exportDlg();toast('Bấm Sao chép để chép dữ liệu')})}
+async function pasteMove(){let txt='';try{txt=await navigator.clipboard.readText()}catch(e){}
+  const r=txt?applyBackup(txt):'';
+  if(typeof r==='number'){toast('Đã chuyển xong dữ liệu từ Safari');return}
+  importDlg();$('#dlgE').textContent=txt?'Bộ nhớ tạm không có dữ liệu Sổ chi tiêu. Quay lại Safari bấm Chép dữ liệu, rồi giữ ngón tay vào ô trên và chọn Dán.':'Giữ ngón tay vào ô trên, chọn Dán, rồi bấm Khôi phục.'}
 
 
 /* ---------- actions ---------- */
@@ -672,6 +686,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   case 'catNew':catDlg(null);break;
   case 'export':exportDlg();break;
   case 'hideInstall':lsSet('so-chi-tieu.hideInstall','1');render();break;
+  case 'copyMove':copyMove();break;
+  case 'pasteMove':pasteMove();break;
   case 'import':importDlg();break;
   }});
 document.addEventListener('change',e=>{if(e.target.id!=='imFile'||!e.target.files[0])return;const r=new FileReader();r.onload=()=>{const ta=$('#dlg textarea[name=imTxt]');if(ta)ta.value=r.result;toast('Đã đọc file, bấm Khôi phục')};r.readAsText(e.target.files[0])});
