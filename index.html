@@ -167,6 +167,8 @@ ol.steps{margin:6px 0 0;padding-left:20px}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--rule);margin:2px auto 8px}
 .shead{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .shead h2,.dlg h2{font:600 22px/1.2 var(--serif);margin:0}
+.dt-amt{margin:14px 0 2px;font:600 clamp(36px,11vw,48px)/1.1 var(--serif);font-variant-numeric:lining-nums tabular-nums;overflow-wrap:anywhere}.dt-amt.i{color:var(--incT)}.dt-amt.e{color:var(--expT)}
+.dt{margin:12px 0 0}.dt div{border-top:1px solid var(--rule);padding:12px 0}.dt span{display:block;font-size:13px;color:var(--ink2)}.dt b{display:block;font-weight:500;font-size:17px;overflow-wrap:anywhere}.dt b.mute{font-weight:400;color:var(--ink2)}
 .x{min-height:44px;padding:0 4px;color:var(--brandT);font-weight:600}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--bg2);border-radius:14px;padding:4px;margin-top:10px}
 .seg button,.seg label span{display:grid;place-items:center;min-height:40px;border-radius:10px;font-size:14px;font-weight:600;color:var(--ink2);text-align:center;line-height:1.2;padding:0 4px}
@@ -575,6 +577,16 @@ function openDlg(title,body,o={}){
   $('#dlgA').innerHTML=dlgX.map((x,i)=>`<button type="button" class="ghost ${x.danger?'dz':''}" data-x="${i}">${esc(x.label)}</button>`).join('')+`<span class="sp"></span><button type="button" class="ghost" data-close>${o.cancel||'Huỷ'}</button>`+(o.ok===false?'':`<button class="pri">${esc(o.ok||'Lưu')}</button>`);
   show(dlgOv);const f=$('#dlgB input:not([type=radio]),#dlgB select,#dlgB textarea');if(f&&!o.nofocus)f.focus()}
 function ask(msg,ok,fn){openDlg('Xác nhận',`<p style="margin:12px 0 0">${esc(msg)}</p>`,{ok,submit:fn})}
+function txView(t){
+  const row=(l,v)=>`<div><span>${l}</span><b>${esc(v)}</b></div>`;
+  let title,amt,c='',acc;
+  if(t.t==='chuyen'){title=xferName(t);amt=fmt(t.amt);acc=row('Từ tài khoản',accName(t.acc))+row('Sang tài khoản',accName(t.to))}
+  else if(t.t==='dc'){title='Điều chỉnh số dư';c=t.amt>=0?'i':'e';amt=(t.amt>=0?'+':'')+fmt(t.amt);acc=row('Tài khoản',accName(t.acc))}
+  else{const thu=t.t==='thu';title=thu?'Khoản thu':'Khoản chi';c=thu?'i':'e';amt=(thu?'+':'−')+fmt(t.amt);acc=row(thu?'Thu vào tài khoản':'Chi từ tài khoản',accName(t.acc))}
+  const note=t.note?`<div><span>Ghi chú</span><b>${esc(t.note)}</b></div>`:`<div><span>Ghi chú</span><b class="mute">Không có ghi chú</b></div>`;
+  const body=`<p class="dt-amt ${c}">${esc(amt)}</p><div class="dt">${acc}${note}</div>`;
+  if(t.t==='dc')openDlg(title,body,{ok:false,cancel:'Đóng',nofocus:1,extra:[{label:'Xoá',danger:true,fn:()=>ask(`Xoá khoản điều chỉnh ${fmt(t.amt)} của ${accName(t.acc)}?`,'Xoá',()=>delTx(t))}]});
+  else openDlg(title,body,{ok:'Sửa',cancel:'Đóng',nofocus:1,submit:()=>{openSheet({prev:t})}})}
 $('#dlgA').onclick=e=>{const b=e.target.closest('[data-x]');if(b)dlgX[+b.dataset.x].fn()};
 $('#dlg').addEventListener('submit',e=>{e.preventDefault();const r=dlgSubmit?dlgSubmit($('#dlg').elements):null;if(typeof r==='string'){$('#dlgE').textContent=r;return}hide(dlgOv)});
 for(const ov of [sheetOv,dlgOv])ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-close]'))hide(ov)});
@@ -643,7 +655,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   case 'withdraw':{const c=firstOf('cash'),k=firstOf('bank');openSheet({t:'chuyen',acc:k||undefined,to:c||undefined,title:'Chuyển / Rút'});break}
   case 'salary':{const s=meta().salary||{},m=monthOf(today());openSheet({t:'thu',cat:'luong',amt:s.amt||0,acc:ACC[s.acc]?s.acc:firstOf('bank'),note:'Lương tháng '+(+m.slice(5))+'/'+m.slice(0,4),title:'Nhận lương'});break}
   case 'salSet':salDlg();break;
-  case 'tx':{const t=TX.find(x=>x.id===d.id);if(!t)break;if(t.t==='dc')ask(`Xoá khoản điều chỉnh ${fmt(t.amt)} của ${accName(t.acc)}?`,'Xoá',()=>delTx(t));else openSheet({prev:t});break}
+  case 'tx':{const t=TX.find(x=>x.id===d.id);if(!t)break;txView(t);break}
   case 'accTx':TF.acc=d.id;TF.t='all';TF.cat='';TF.q='';selM=monthOf(today());go('tx');break;
   case 'm':{const n=addM(selM,+d.d);if(n>monthOf(today()))break;selM=n;view==='tx'?fillTx():render();break}
   case 'mPick':mPickDlg();break;
