@@ -167,7 +167,7 @@ ol.steps{margin:6px 0 0;padding-left:20px}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--rule);margin:2px auto 8px}
 .shead{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .shead h2,.dlg h2{font:600 22px/1.2 var(--serif);margin:0}
-.dt-amt{margin:14px 0 2px;font:600 clamp(36px,11vw,48px)/1.1 var(--serif);font-variant-numeric:lining-nums tabular-nums;overflow-wrap:anywhere}.dt-amt.i{color:var(--incT)}.dt-amt.e{color:var(--expT)}
+.dt-amt{margin:14px 0 2px;font:600 clamp(36px,11vw,48px)/1.1 var(--serif);font-variant-numeric:lining-nums tabular-nums;overflow-wrap:anywhere}.dt-amt.i{color:var(--incT)}.dt-amt.e{color:var(--expT)}.dt-sub{margin:0;font-size:14px;color:var(--ink2)}
 .dt{margin:12px 0 0}.dt div{border-top:1px solid var(--rule);padding:12px 0}.dt span{display:block;font-size:13px;color:var(--ink2)}.dt b{display:block;font-weight:500;font-size:17px;overflow-wrap:anywhere}.dt b.mute{font-weight:400;color:var(--ink2)}
 .x{min-height:44px;padding:0 4px;color:var(--brandT);font-weight:600}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--bg2);border-radius:14px;padding:4px;margin-top:10px}
@@ -584,7 +584,9 @@ function txView(t){
   else if(t.t==='dc'){title='Điều chỉnh số dư';c=t.amt>=0?'i':'e';amt=(t.amt>=0?'+':'')+fmt(t.amt);acc=row('Tài khoản',accName(t.acc))}
   else{const thu=t.t==='thu';title=thu?'Khoản thu':'Khoản chi';c=thu?'i':'e';amt=(thu?'+':'−')+fmt(t.amt);acc=row(thu?'Thu vào tài khoản':'Chi từ tài khoản',accName(t.acc))}
   const note=t.note?`<div><span>Ghi chú</span><b>${esc(t.note)}</b></div>`:`<div><span>Ghi chú</span><b class="mute">Không có ghi chú</b></div>`;
-  const body=`<p class="dt-amt ${c}">${esc(amt)}</p><div class="dt">${acc}${note}</div>`;
+  const dd=t.d?pd(t.d):null,day=dd?DOW[dd.getDay()]+', '+pad(dd.getDate())+'/'+pad(dd.getMonth()+1)+'/'+dd.getFullYear():'';
+  const sub=[t.t==='chi'||t.t==='thu'?catOf(t.cat).n:'',day].filter(Boolean).join(' · ');
+  const body=`<p class="dt-amt ${c}">${esc(amt)}</p>${sub?`<p class="dt-sub">${esc(sub)}</p>`:''}<div class="dt">${acc}${note}</div>`;
   if(t.t==='dc')openDlg(title,body,{ok:false,cancel:'Đóng',nofocus:1,extra:[{label:'Xoá',danger:true,fn:()=>ask(`Xoá khoản điều chỉnh ${fmt(t.amt)} của ${accName(t.acc)}?`,'Xoá',()=>delTx(t))}]});
   else openDlg(title,body,{ok:'Sửa',cancel:'Đóng',nofocus:1,submit:()=>{openSheet({prev:t})}})}
 $('#dlgA').onclick=e=>{const b=e.target.closest('[data-x]');if(b)dlgX[+b.dataset.x].fn()};
