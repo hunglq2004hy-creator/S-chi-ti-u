@@ -574,7 +574,7 @@ $('#fDel').onclick=()=>{const p=F.prev;hide(sheetOv);delTx(p)};
 let dlgSubmit=null,dlgX=[];
 function openDlg(title,body,o={}){
   $('#dlgT').textContent=title;$('#dlgB').innerHTML=body;$('#dlgE').textContent='';dlgSubmit=o.submit||null;dlgX=o.extra||[];
-  $('#dlgA').innerHTML=dlgX.map((x,i)=>`<button type="button" class="ghost ${x.danger?'dz':''}" data-x="${i}">${esc(x.label)}</button>`).join('')+`<span class="sp"></span><button type="button" class="ghost" data-close>${o.cancel||'Huỷ'}</button>`+(o.ok===false?'':`<button class="pri">${esc(o.ok||'Lưu')}</button>`);
+  $('#dlgA').innerHTML=dlgX.map((x,i)=>`<button type="button" class="ghost ${x.danger?'dz':''}" data-x="${i}">${esc(x.label)}</button>`).join('')+`<span class="sp"></span>`+(o.cancel===false?'':`<button type="button" class="ghost" data-close>${o.cancel||'Huỷ'}</button>`)+(o.ok===false?'':`<button class="pri">${esc(o.ok||'Lưu')}</button>`);
   show(dlgOv);const f=$('#dlgB input:not([type=radio]),#dlgB select,#dlgB textarea');if(f&&!o.nofocus)f.focus()}
 function ask(msg,ok,fn){openDlg('Xác nhận',`<p style="margin:12px 0 0">${esc(msg)}</p>`,{ok,submit:fn})}
 function txView(t){
@@ -587,8 +587,8 @@ function txView(t){
   const dd=t.d?pd(t.d):null,day=dd?DOW[dd.getDay()]+', '+pad(dd.getDate())+'/'+pad(dd.getMonth()+1)+'/'+dd.getFullYear():'';
   const sub=[t.t==='chi'||t.t==='thu'?catOf(t.cat).n:'',day].filter(Boolean).join(' · ');
   const body=`<p class="dt-amt ${c}">${esc(amt)}</p>${sub?`<p class="dt-sub">${esc(sub)}</p>`:''}<div class="dt">${acc}${note}</div>`;
-  if(t.t==='dc')openDlg(title,body,{ok:false,cancel:'Đóng',nofocus:1,extra:[{label:'Xoá',danger:true,fn:()=>ask(`Xoá khoản điều chỉnh ${fmt(t.amt)} của ${accName(t.acc)}?`,'Xoá',()=>delTx(t))}]});
-  else openDlg(title,body,{ok:'Sửa',cancel:'Đóng',nofocus:1,submit:()=>{openSheet({prev:t})}})}
+  if(t.t==='dc')openDlg(title,body,{ok:'Đóng',cancel:false,nofocus:1,submit:()=>{},extra:[{label:'Xoá',danger:true,fn:()=>ask(`Xoá khoản điều chỉnh ${fmt(t.amt)} của ${accName(t.acc)}?`,'Xoá',()=>delTx(t))}]});
+  else openDlg(title,body,{ok:'Đóng',cancel:false,nofocus:1,submit:()=>{},extra:[{label:'Sửa',fn:()=>{hide(dlgOv);openSheet({prev:t})}}]})}
 $('#dlgA').onclick=e=>{const b=e.target.closest('[data-x]');if(b)dlgX[+b.dataset.x].fn()};
 $('#dlg').addEventListener('submit',e=>{e.preventDefault();const r=dlgSubmit?dlgSubmit($('#dlg').elements):null;if(typeof r==='string'){$('#dlgE').textContent=r;return}hide(dlgOv)});
 for(const ov of [sheetOv,dlgOv])ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-close]'))hide(ov)});
